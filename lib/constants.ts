@@ -1,4 +1,4 @@
-import type { AnswerField, LanguageCode, VerbLevel, VerbListKind } from '@/lib/types';
+import type { AnswerField, LanguageCode, VerbLevel } from '@/lib/types';
 
 export const LANGUAGE_OPTIONS: ReadonlyArray<{ code: LanguageCode; label: string }> = [
   { code: 'en', label: 'English' },
@@ -9,15 +9,10 @@ export const LANGUAGE_LABELS = Object.fromEntries(
   LANGUAGE_OPTIONS.map((option) => [option.code, option.label])
 ) as Record<LanguageCode, string>;
 
-export const VERB_LIST_OPTIONS: ReadonlyArray<{ value: VerbListKind; label: string }> = [
-  { value: 'irregular', label: 'Irregular verbs' },
-  { value: 'common', label: 'Most common verbs' },
-];
-
 export const VERB_LEVEL_OPTIONS: ReadonlyArray<{ value: VerbLevel; label: string; hint: string }> = [
   { value: 'easy', label: 'Easy', hint: 'A1 · everyday basics' },
   { value: 'medium', label: 'Medium', hint: 'A2 · daily life' },
-  { value: 'hard', label: 'Hard', hint: 'B1 · prefixed & abstract' },
+  { value: 'hard', label: 'Hard', hint: 'B1+ · prefixed & less frequent' },
 ];
 
 export const ANSWER_FIELDS: readonly AnswerField[] = [

@@ -5,7 +5,7 @@ import {
   irregularVerbsSeedData,
   type SeedAuxiliaryVerb,
 } from "@/lib/data/irregularVerbsSeed";
-import { commonVerbLevels, commonVerbsExtraSeedData } from "@/lib/data/commonVerbsSeed";
+import { commonVerbsExtraSeedData, verbLevels } from "@/lib/data/commonVerbsSeed";
 import type { VerbLevel } from "@/lib/types";
 
 export type AuxiliaryVerb = SeedAuxiliaryVerb;
@@ -140,13 +140,13 @@ function ensureSchema(db: Database.Database): void {
 
 type SeedVerb = IrregularVerb & { translations: { en: string; ru: string } };
 
-/** Irregular verbs plus the extra common verbs, each tagged with its level. */
+/** Irregular verbs plus the extra common verbs, each tagged with its difficulty level. */
 function buildSeedVerbs(): SeedVerb[] {
   const levelByInfinitive = new Map<string, VerbLevel>();
-  for (const [level, infinitives] of Object.entries(commonVerbLevels) as Array<[VerbLevel, readonly string[]]>) {
+  for (const [level, infinitives] of Object.entries(verbLevels) as Array<[VerbLevel, readonly string[]]>) {
     for (const infinitive of infinitives) {
       if (levelByInfinitive.has(infinitive)) {
-        throw new Error(`Common verb "${infinitive}" is listed in more than one level`);
+        throw new Error(`Verb "${infinitive}" is listed in more than one level`);
       }
       levelByInfinitive.set(infinitive, level);
     }
@@ -163,8 +163,12 @@ function buildSeedVerbs(): SeedVerb[] {
   }
   for (const infinitive of levelByInfinitive.keys()) {
     if (!known.has(infinitive)) {
-      throw new Error(`Common verb "${infinitive}" has no seed entry`);
+      throw new Error(`Verb "${infinitive}" has a level but no seed entry`);
     }
+  }
+  const unleveled = seedVerbs.filter((verb) => verb.level === null).map((verb) => verb.infinitive);
+  if (unleveled.length > 0) {
+    throw new Error(`Verbs without a difficulty level: ${unleveled.join(", ")}`);
   }
 
   return seedVerbs;

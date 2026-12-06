@@ -2,16 +2,16 @@ import type { IrregularVerbSeedEntry } from "@/lib/data/irregularVerbsSeed";
 import type { VerbLevel } from "@/lib/types";
 
 /**
- * The most common Dutch verbs, grouped by how hard they are to learn.
+ * Every verb in the app, grouped by how hard it is to learn.
  *
  * - easy:   everyday A1 verbs you need from day one
  * - medium: A2 verbs for daily life, travel and work
- * - hard:   B1 verbs, mostly with an unstressed prefix (be-, ver-, ont-, her-, onder-)
+ * - hard:   B1+ verbs: prefixed (be-, ver-, ont-, her-, onder-) or less frequent
  *
- * Every infinitive must exist either in `irregularVerbsSeedData` or in
- * `commonVerbsExtraSeedData` below; the seeding code throws otherwise.
+ * Each verb in `irregularVerbsSeedData` and `commonVerbsExtraSeedData` must be
+ * listed exactly once; the seeding code throws otherwise.
  */
-export const commonVerbLevels: Record<VerbLevel, readonly string[]> = {
+export const verbLevels: Record<VerbLevel, readonly string[]> = {
   easy: [
     "zijn", "hebben", "gaan", "komen", "doen", "maken", "zien", "zeggen",
     "willen", "kunnen", "moeten", "mogen", "weten", "geven", "nemen", "eten",
@@ -19,6 +19,9 @@ export const commonVerbLevels: Record<VerbLevel, readonly string[]> = {
     "schrijven", "praten", "lopen", "staan", "zitten", "kopen", "betalen",
     "leren", "houden", "vinden", "krijgen", "wachten", "bellen", "koken",
     "luisteren", "horen", "denken",
+    // other irregular verbs at this level
+    "heten", "spreken", "wassen", "zullen", "ontbijten", "zingen", "vliegen",
+    "winnen",
   ],
   medium: [
     "worden", "blijven", "beginnen", "helpen", "zoeken", "vragen", "antwoorden",
@@ -28,6 +31,12 @@ export const commonVerbLevels: Record<VerbLevel, readonly string[]> = {
     "onthouden", "kennen", "hopen", "gebeuren", "veranderen", "openen",
     "sluiten", "stoppen", "leggen", "zetten", "verkopen", "leven", "trouwen",
     "bezoeken", "vertrekken", "lachen",
+    // other irregular verbs at this level
+    "bakken", "breken", "dragen", "hangen", "kiezen", "klimmen", "meten",
+    "roepen", "ruiken", "slaan", "snijden", "springen", "stelen", "sterven",
+    "trekken", "vangen", "varen", "vechten", "wegen", "schieten", "schrikken",
+    "liegen", "raden", "bewegen", "bieden", "bijten", "genezen", "duiken",
+    "stijgen", "vriezen", "zwijgen", "stinken", "schenken", "zenden",
   ],
   hard: [
     "bestaan", "ontstaan", "verdienen", "ontvangen", "herhalen", "beslissen",
@@ -37,6 +46,14 @@ export const commonVerbLevels: Record<VerbLevel, readonly string[]> = {
     "beschrijven", "bevatten", "vermijden", "verliezen", "vergelijken",
     "verdwijnen", "ervaren", "genieten", "blijken", "lijken", "verbieden",
     "dwingen",
+    // less frequent irregular verbs
+    "bederven", "bedriegen", "bevallen", "bidden", "binden", "blazen", "braden",
+    "buigen", "drijven", "fluiten", "gieten", "glijden", "glimmen", "graven",
+    "klinken", "knijpen", "krimpen", "kruipen", "laden", "lijden", "ontwerpen",
+    "overlijden", "scheiden", "schelden", "scheren", "schijnen", "schuiven",
+    "slijpen", "sluipen", "smelten", "snuiten", "snuiven", "spijten", "spuiten",
+    "steken", "strijden", "strijken", "verraden", "verwijten", "verzinnen",
+    "vouwen", "werpen", "wijzen", "wrijven", "zinken", "zuigen",
   ],
 };
 
