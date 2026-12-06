@@ -181,7 +181,7 @@ export function LearnSettings({ verbs: allVerbs }: LearnSettingsProps) {
                   aria-pressed={isActive}
                   onClick={() => toggleLevel(option.value)}
                   variant={isActive ? 'default' : 'secondary'}
-                  className="h-auto flex-col items-start gap-1 border-2 border-foreground px-4 py-3 text-left transition-transform hover:scale-[1.02]"
+                  className="h-auto min-w-0 flex-col items-start gap-1 whitespace-normal border-2 border-foreground px-4 py-3 text-left transition-transform hover:scale-[1.02]"
                 >
                   <span className="text-lg font-semibold">
                     {option.label}{' '}
@@ -303,7 +303,7 @@ export function LearnSettings({ verbs: allVerbs }: LearnSettingsProps) {
                   type="button"
                   onClick={() => setMode(option.value)}
                   variant={isActive ? 'default' : 'secondary'}
-                  className="h-auto flex-col items-start gap-1 border-2 border-foreground px-4 py-3 text-left transition-transform hover:scale-[1.02]"
+                  className="h-auto min-w-0 flex-col items-start gap-1 whitespace-normal border-2 border-foreground px-4 py-3 text-left transition-transform hover:scale-[1.02]"
                 >
                   <span className="text-lg font-semibold">{option.label}</span>
                   <span
