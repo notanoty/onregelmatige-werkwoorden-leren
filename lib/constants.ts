@@ -38,4 +38,5 @@ export const ROUTES = {
   words: '/words',
   review: '/learn/review',
   stats: '/stats',
+  wordOrder: '/word-order',
 } as const;
