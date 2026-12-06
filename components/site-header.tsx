@@ -10,6 +10,7 @@ const NAV_LINKS: ReadonlyArray<{ label: string; href: string }> = [
   { label: 'Words', href: ROUTES.words },
   { label: 'Cards', href: ROUTES.learn },
   { label: 'Type', href: `${ROUTES.test}?mode=typed` },
+  { label: 'Order', href: ROUTES.wordOrder },
   { label: 'Stats', href: ROUTES.stats },
 ];
 

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { BookOpen, Keyboard, Layers, Play } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, Keyboard, Layers, Play } from 'lucide-react';
 import { BentoCard } from '@/components/bento-card';
 import { LandingFlashcard } from '@/components/landing-flashcard';
 import { WordsBrowser } from '@/components/words-table';
@@ -78,6 +78,12 @@ export default function Home() {
             <Link href={ROUTES.words}>
               <BookOpen className="size-5" />
               Browse words
+            </Link>
+          </Button>
+          <Button asChild variant="secondary" className={ACTION_BUTTON_CLASS}>
+            <Link href={ROUTES.wordOrder}>
+              <ArrowLeftRight className="size-5" />
+              Word order lab
             </Link>
           </Button>
         </div>
