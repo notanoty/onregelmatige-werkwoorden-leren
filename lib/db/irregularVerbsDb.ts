@@ -5,6 +5,8 @@ import {
   irregularVerbsSeedData,
   type SeedAuxiliaryVerb,
 } from "@/lib/data/irregularVerbsSeed";
+import { commonVerbsExtraSeedData, verbLevels } from "@/lib/data/commonVerbsSeed";
+import type { VerbLevel } from "@/lib/types";
 
 export type AuxiliaryVerb = SeedAuxiliaryVerb;
 
@@ -14,6 +16,8 @@ export type IrregularVerb = {
   pastPlural: string;
   pastParticiple: string;
   auxiliary: AuxiliaryVerb;
+  irregular: boolean;
+  level: VerbLevel | null;
 };
 
 export type VerbWithTranslations = IrregularVerb & {
@@ -23,7 +27,8 @@ export type VerbWithTranslations = IrregularVerb & {
   };
 };
 
-const SCHEMA_VERSION = 2;
+// v2: languages + translations tables. v3: is_irregular + level columns.
+const SCHEMA_VERSION = 3;
 
 // noinspection SqlResolve,SqlDialectInspection
 const CREATE_VERBS_TABLE_SQL = `
@@ -34,6 +39,8 @@ const CREATE_VERBS_TABLE_SQL = `
     past_plural TEXT NOT NULL,
     past_participle TEXT NOT NULL,
     auxiliary TEXT NOT NULL CHECK (auxiliary IN ('hebben', 'zijn', 'hebben/zijn')),
+    is_irregular INTEGER NOT NULL DEFAULT 1,
+    level TEXT CHECK (level IN ('easy', 'medium', 'hard')),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
@@ -64,13 +71,17 @@ const UPSERT_VERB_SQL = `
     past_plural,
     past_participle,
     auxiliary,
+    is_irregular,
+    level,
     updated_at
-  ) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
   ON CONFLICT(infinitive) DO UPDATE SET
     past_singular = excluded.past_singular,
     past_plural = excluded.past_plural,
     past_participle = excluded.past_participle,
     auxiliary = excluded.auxiliary,
+    is_irregular = excluded.is_irregular,
+    level = excluded.level,
     updated_at = CURRENT_TIMESTAMP;
 `;
 
@@ -96,7 +107,7 @@ export function openIrregularVerbsDb(): Database.Database {
 function ensureSchema(db: Database.Database): void {
   const currentSchemaVersion = db.pragma("user_version", { simple: true }) as number;
 
-  if (currentSchemaVersion < SCHEMA_VERSION) {
+  if (currentSchemaVersion < 2) {
     db.exec(`
       DROP TABLE IF EXISTS verb_translations;
       DROP TABLE IF EXISTS languages;
@@ -108,9 +119,59 @@ function ensureSchema(db: Database.Database): void {
   db.exec(CREATE_LANGUAGES_TABLE_SQL);
   db.exec(CREATE_TRANSLATIONS_TABLE_SQL);
 
+  // v2 -> v3: add columns in place instead of dropping, so a server that is
+  // still running the previous build keeps working while the new one starts.
+  const columns = new Set(
+    (db.pragma("table_info(irregular_verbs)") as Array<{ name: string }>).map((column) => column.name)
+  );
+  if (!columns.has("is_irregular")) {
+    db.exec("ALTER TABLE irregular_verbs ADD COLUMN is_irregular INTEGER NOT NULL DEFAULT 1");
+  }
+  if (!columns.has("level")) {
+    db.exec(
+      "ALTER TABLE irregular_verbs ADD COLUMN level TEXT CHECK (level IN ('easy', 'medium', 'hard'))"
+    );
+  }
+
   if (currentSchemaVersion < SCHEMA_VERSION) {
     db.pragma(`user_version = ${SCHEMA_VERSION}`);
   }
+}
+
+type SeedVerb = IrregularVerb & { translations: { en: string; ru: string } };
+
+/** Irregular verbs plus the extra common verbs, each tagged with its difficulty level. */
+function buildSeedVerbs(): SeedVerb[] {
+  const levelByInfinitive = new Map<string, VerbLevel>();
+  for (const [level, infinitives] of Object.entries(verbLevels) as Array<[VerbLevel, readonly string[]]>) {
+    for (const infinitive of infinitives) {
+      if (levelByInfinitive.has(infinitive)) {
+        throw new Error(`Verb "${infinitive}" is listed in more than one level`);
+      }
+      levelByInfinitive.set(infinitive, level);
+    }
+  }
+
+  const seedVerbs: SeedVerb[] = [
+    ...irregularVerbsSeedData.map((verb) => ({ ...verb, irregular: true, level: null })),
+    ...commonVerbsExtraSeedData,
+  ].map((verb) => ({ ...verb, level: levelByInfinitive.get(verb.infinitive) ?? null }));
+
+  const known = new Set(seedVerbs.map((verb) => verb.infinitive));
+  if (known.size !== seedVerbs.length) {
+    throw new Error("Duplicate infinitive in the verb seed data");
+  }
+  for (const infinitive of levelByInfinitive.keys()) {
+    if (!known.has(infinitive)) {
+      throw new Error(`Verb "${infinitive}" has a level but no seed entry`);
+    }
+  }
+  const unleveled = seedVerbs.filter((verb) => verb.level === null).map((verb) => verb.infinitive);
+  if (unleveled.length > 0) {
+    throw new Error(`Verbs without a difficulty level: ${unleveled.join(", ")}`);
+  }
+
+  return seedVerbs;
 }
 
 export function initializeAndSeedIrregularVerbsDb(db: Database.Database = openIrregularVerbsDb()): {
@@ -119,6 +180,7 @@ export function initializeAndSeedIrregularVerbsDb(db: Database.Database = openIr
 } {
   ensureSchema(db);
 
+  const seedVerbs = buildSeedVerbs();
   const upsertStatement = db.prepare(UPSERT_VERB_SQL);
   const upsertMany = db.transaction((verbs: IrregularVerb[]) => {
     for (const verb of verbs) {
@@ -127,20 +189,14 @@ export function initializeAndSeedIrregularVerbsDb(db: Database.Database = openIr
         verb.pastSingular,
         verb.pastPlural,
         verb.pastParticiple,
-        verb.auxiliary
+        verb.auxiliary,
+        verb.irregular ? 1 : 0,
+        verb.level
       );
     }
   });
 
-  upsertMany(
-    irregularVerbsSeedData.map(({ infinitive, pastSingular, pastPlural, pastParticiple, auxiliary }) => ({
-      infinitive,
-      pastSingular,
-      pastPlural,
-      pastParticiple,
-      auxiliary,
-    }))
-  );
+  upsertMany(seedVerbs);
 
   // Seed languages
   // noinspection SqlResolve,SqlDialectInspection
@@ -159,7 +215,7 @@ export function initializeAndSeedIrregularVerbsDb(db: Database.Database = openIr
        translation = excluded.translation`
   );
   const transaction = db.transaction((verbIds: Map<string, number>) => {
-    for (const verb of irregularVerbsSeedData) {
+    for (const verb of seedVerbs) {
       const verbId = verbIds.get(verb.infinitive);
 
       if (!verbId) {
@@ -187,22 +243,32 @@ export function initializeAndSeedIrregularVerbsDb(db: Database.Database = openIr
 
 
 /**
- * Opens the database, ensures it is seeded, returns every verb with its
- * translations, and closes the connection. Shared by the server pages that
- * just need the full list.
+ * Opens the database, ensures it is seeded, returns every verb (irregular and
+ * common) with its translations, and closes the connection.
  */
 export function getAllVerbs(): VerbWithTranslations[] {
   const db = openIrregularVerbsDb();
 
   try {
     initializeAndSeedIrregularVerbsDb(db);
-    return listIrregularVerbsWithTranslations(db);
+    return listVerbsWithTranslations(db);
   } finally {
     db.close();
   }
 }
 
+/** Like getAllVerbs, but only the irregular verbs. */
+export function getIrregularVerbs(): VerbWithTranslations[] {
+  return getAllVerbs().filter((verb) => verb.irregular);
+}
+
 export function listIrregularVerbsWithTranslations(
+  db: Database.Database = openIrregularVerbsDb()
+): VerbWithTranslations[] {
+  return listVerbsWithTranslations(db).filter((verb) => verb.irregular);
+}
+
+export function listVerbsWithTranslations(
   db: Database.Database = openIrregularVerbsDb()
 ): VerbWithTranslations[] {
   const verbs = db
@@ -213,11 +279,15 @@ export function listIrregularVerbsWithTranslations(
         past_singular AS pastSingular,
         past_plural AS pastPlural,
         past_participle AS pastParticiple,
-        auxiliary
+        auxiliary,
+        is_irregular AS isIrregular,
+        level
       FROM irregular_verbs
       ORDER BY infinitive`
     )
-    .all() as Array<{ id: number } & IrregularVerb>;
+    .all() as Array<
+      { id: number; isIrregular: number } & Omit<IrregularVerb, "irregular">
+    >;
 
   const translations = db
     .prepare(
@@ -246,6 +316,8 @@ export function listIrregularVerbsWithTranslations(
     pastPlural: verb.pastPlural,
     pastParticiple: verb.pastParticiple,
     auxiliary: verb.auxiliary,
+    irregular: verb.isIrregular === 1,
+    level: verb.level,
     translations: translationMap.get(verb.id) || {},
   }));
 }

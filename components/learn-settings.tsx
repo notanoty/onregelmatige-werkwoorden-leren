@@ -14,10 +14,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { PageShell, NAV_BUTTON_CLASS } from '@/components/page-shell';
-import { LANGUAGE_OPTIONS, ROUTES } from '@/lib/constants';
-import type { LanguageCode, TestMode, Verb } from '@/lib/types';
+import { LANGUAGE_OPTIONS, ROUTES, VERB_LEVEL_OPTIONS } from '@/lib/constants';
+import type { LanguageCode, TestMode, Verb, VerbLevel } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import {stringify} from "node:querystring";
 
 const MODE_OPTIONS: ReadonlyArray<{ value: TestMode; label: string; hint: string }> = [
   { value: 'flashcard', label: 'Flashcards', hint: 'Reveal the answer, then grade yourself' },
@@ -28,22 +27,40 @@ interface LearnSettingsProps {
   verbs: Verb[];
 }
 
-export function LearnSettings({ verbs }: LearnSettingsProps) {
+const ALL_LEVELS: readonly VerbLevel[] = VERB_LEVEL_OPTIONS.map((option) => option.value);
+
+export function LearnSettings({ verbs: allVerbs }: LearnSettingsProps) {
   const router = useRouter();
+  const [selectedLevels, setSelectedLevels] = useState<Set<VerbLevel>>(() => new Set(ALL_LEVELS));
+
+  // Every verb has a level, so with all levels on this is the full list.
+  const verbs = useMemo(
+    () => allVerbs.filter((verb) => !verb.level || selectedLevels.has(verb.level)),
+    [allVerbs, selectedLevels]
+  );
+
+  const levelCounts = useMemo(() => {
+    const counts: Record<VerbLevel, number> = { easy: 0, medium: 0, hard: 0 };
+    allVerbs.forEach((verb) => {
+      if (verb.level) counts[verb.level] += 1;
+    });
+    return counts;
+  }, [allVerbs]);
+
   const availableLetters = useMemo(() => {
     const letters = new Set<string>();
-    verbs.forEach((verb) => {
+    allVerbs.forEach((verb) => {
       letters.add(verb.infinitive.charAt(0).toLowerCase());
     });
     return Array.from(letters).sort();
-  }, [verbs]);
+  }, [allVerbs]);
 
   const [selectedLetters, setSelectedLetters] = useState<Set<string>>(
       () => new Set(availableLetters)
   );
 
   const [selectedVerbs, setSelectedVerbs] = useState<Set<string>>(
-    () => new Set(verbs.map((verb) => verb.infinitive))
+    () => new Set(allVerbs.map((verb) => verb.infinitive))
   );
   const [mode, setMode] = useState<TestMode>('flashcard');
   const [showInfinitive, setShowInfinitive] = useState(false);
@@ -65,6 +82,29 @@ export function LearnSettings({ verbs }: LearnSettingsProps) {
     filteredVerbs.every((verb) => selectedVerbs.has(verb.infinitive));
 
   const allLettersSelected = selectedLetters.size === availableLetters.length;
+
+  // The preview is grouped by level, easiest first.
+  const verbGroups = useMemo(
+    () =>
+      VERB_LEVEL_OPTIONS.map((option) => ({
+        key: option.value,
+        label: `${option.label} · ${option.hint}`,
+        verbs: filteredVerbs.filter((verb) => verb.level === option.value),
+      })).filter((group) => group.verbs.length > 0),
+    [filteredVerbs]
+  );
+
+  const toggleLevel = (level: VerbLevel) => {
+    setSelectedLevels((previous) => {
+      const next = new Set(previous);
+      if (next.has(level)) {
+        next.delete(level);
+      } else {
+        next.add(level);
+      }
+      return next;
+    });
+  };
 
   const toggleLetter = (letter: string) => {
     setSelectedLetters((previous) => {
@@ -128,6 +168,39 @@ export function LearnSettings({ verbs }: LearnSettingsProps) {
         </Button>
       }
     >
+        {/* Difficulty */}
+        <section className="flex flex-col gap-4">
+          <h2 className="text-2xl font-semibold text-foreground">Difficulty</h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {VERB_LEVEL_OPTIONS.map((option) => {
+              const isActive = selectedLevels.has(option.value);
+              return (
+                <Button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => toggleLevel(option.value)}
+                  variant={isActive ? 'default' : 'secondary'}
+                  className="h-auto min-w-0 flex-col items-start gap-1 whitespace-normal border-2 border-foreground px-4 py-3 text-left transition-transform hover:scale-[1.02]"
+                >
+                  <span className="text-lg font-semibold">
+                    {option.label}{' '}
+                    <span className="font-normal">({levelCounts[option.value]})</span>
+                  </span>
+                  <span
+                    className={cn(
+                      'text-sm font-normal',
+                      isActive ? 'text-primary-foreground/80' : 'text-muted-foreground'
+                    )}
+                  >
+                    {option.hint}
+                  </span>
+                </Button>
+              );
+            })}
+          </div>
+        </section>
+
         {/* Filter by Letters */}
         <section className="flex flex-col gap-4">
           <h2 className="text-2xl font-semibold text-foreground">Filter by Starting Letter</h2>
@@ -175,34 +248,45 @@ export function LearnSettings({ verbs }: LearnSettingsProps) {
           </p>
 
           {filteredVerbs.length === 0 ? (
-            <p className="text-lg text-foreground">No words match the current letter filter.</p>
+            <p className="text-lg text-foreground">
+              {selectedLevels.size === 0
+                ? 'Pick at least one difficulty level.'
+                : 'No words match the current letter filter.'}
+            </p>
           ) : (
             <div className="flex flex-col gap-2 max-h-80 overflow-y-auto rounded-lg border-2 border-foreground bg-card p-4">
-              {filteredVerbs.map((verb) => {
-                const isSelected = selectedVerbs.has(verb.infinitive);
-                const translation = verb.translations?.[translationLanguage];
-                const id = `verb-${verb.infinitive}`;
+              {verbGroups.map((group) => (
+                <div key={group.key} className="flex flex-col gap-2">
+                  <h3 className="sticky top-0 bg-card px-2 pt-1 text-sm font-bold uppercase tracking-wide text-muted-foreground">
+                    {group.label}
+                  </h3>
+                  {group.verbs.map((verb) => {
+                    const isSelected = selectedVerbs.has(verb.infinitive);
+                    const translation = verb.translations?.[translationLanguage];
+                    const id = `verb-${verb.infinitive}`;
 
-                return (
-                  <div
-                    key={verb.infinitive}
-                    className="flex items-center gap-3 rounded-lg px-2 py-1"
-                  >
-                    <Checkbox
-                      id={id}
-                      checked={isSelected}
-                      onCheckedChange={() => toggleVerb(verb.infinitive)}
-                      className="size-5"
-                    />
-                    <Label htmlFor={id} className="flex items-center gap-2 font-semibold text-card-foreground">
-                      {verb.infinitive}
-                      {translation ? (
-                        <span className="text-sm font-normal text-muted-foreground">{translation}</span>
-                      ) : null}
-                    </Label>
-                  </div>
-                );
-              })}
+                    return (
+                      <div
+                        key={verb.infinitive}
+                        className="flex items-center gap-3 rounded-lg px-2 py-1"
+                      >
+                        <Checkbox
+                          id={id}
+                          checked={isSelected}
+                          onCheckedChange={() => toggleVerb(verb.infinitive)}
+                          className="size-5"
+                        />
+                        <Label htmlFor={id} className="flex items-center gap-2 font-semibold text-card-foreground">
+                          {verb.infinitive}
+                          {translation ? (
+                            <span className="text-sm font-normal text-muted-foreground">{translation}</span>
+                          ) : null}
+                        </Label>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
             </div>
           )}
         </section>
@@ -219,7 +303,7 @@ export function LearnSettings({ verbs }: LearnSettingsProps) {
                   type="button"
                   onClick={() => setMode(option.value)}
                   variant={isActive ? 'default' : 'secondary'}
-                  className="h-auto flex-col items-start gap-1 border-2 border-foreground px-4 py-3 text-left transition-transform hover:scale-[1.02]"
+                  className="h-auto min-w-0 flex-col items-start gap-1 whitespace-normal border-2 border-foreground px-4 py-3 text-left transition-transform hover:scale-[1.02]"
                 >
                   <span className="text-lg font-semibold">{option.label}</span>
                   <span

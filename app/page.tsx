@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { BookOpen, Keyboard, Layers, Play } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, Keyboard, Layers, Play } from 'lucide-react';
 import { BentoCard } from '@/components/bento-card';
 import { LandingFlashcard } from '@/components/landing-flashcard';
 import { WordsBrowser } from '@/components/words-table';
@@ -8,12 +8,12 @@ import { NAV_BUTTON_CLASS } from '@/components/page-shell';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/lib/constants';
 import { cn } from '@/lib/utils';
-import { getAllVerbs } from '@/lib/db/irregularVerbsDb';
+import { getIrregularVerbs } from '@/lib/db/irregularVerbsDb';
 
 const ACTION_BUTTON_CLASS = cn(NAV_BUTTON_CLASS, 'w-full justify-start gap-3 py-4');
 
 export default function Home() {
-  const verbs = getAllVerbs();
+  const verbs = getIrregularVerbs();
   const sample = verbs.slice(0, 8);
 
   return (
@@ -78,6 +78,12 @@ export default function Home() {
             <Link href={ROUTES.words}>
               <BookOpen className="size-5" />
               Browse words
+            </Link>
+          </Button>
+          <Button asChild variant="secondary" className={ACTION_BUTTON_CLASS}>
+            <Link href={ROUTES.wordOrder}>
+              <ArrowLeftRight className="size-5" />
+              Word order lab
             </Link>
           </Button>
         </div>
