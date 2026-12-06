@@ -3,6 +3,12 @@ export type LanguageCode = 'en' | 'ru';
 export type AuxiliaryVerb = 'hebben' | 'zijn' | 'hebben/zijn';
 export type SelectableAuxiliaryVerb = 'hebben' | 'zijn';
 
+/** How hard a common verb is to learn (roughly A1 / A2 / B1). */
+export type VerbLevel = 'easy' | 'medium' | 'hard';
+
+/** Which set of verbs the learner practises. */
+export type VerbListKind = 'irregular' | 'common';
+
 export interface Verb {
   infinitive: string;
   pastSingular: string;
@@ -10,6 +16,10 @@ export interface Verb {
   pastParticiple: string;
   auxiliary: AuxiliaryVerb;
   translations?: Partial<Record<LanguageCode, string>>;
+  /** Whether the verb has irregular past forms. Absent means irregular. */
+  irregular?: boolean;
+  /** Set when the verb is in the "most common verbs" list. */
+  level?: VerbLevel | null;
 }
 
 /** The test screen works with the same verb shape as everywhere else. */

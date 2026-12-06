@@ -1,6 +1,6 @@
 import {
   initializeAndSeedIrregularVerbsDb,
-  listIrregularVerbsWithTranslations,
+  listVerbsWithTranslations,
   openIrregularVerbsDb,
 } from '@/lib/db/irregularVerbsDb';
 import { TestRunner } from '@/components/test-runner';
@@ -24,7 +24,7 @@ function fetchFilteredVerbs(lettersParam?: string, wordsParam?: string): TestVer
   try {
     initializeAndSeedIrregularVerbsDb(db);
 
-    const verbs = listIrregularVerbsWithTranslations(db);
+    const verbs = listVerbsWithTranslations(db);
     const selectedLetters = new Set(
       (lettersParam ?? '')
         .split(',')

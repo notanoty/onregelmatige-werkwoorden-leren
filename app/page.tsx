@@ -8,12 +8,12 @@ import { NAV_BUTTON_CLASS } from '@/components/page-shell';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/lib/constants';
 import { cn } from '@/lib/utils';
-import { getAllVerbs } from '@/lib/db/irregularVerbsDb';
+import { getIrregularVerbs } from '@/lib/db/irregularVerbsDb';
 
 const ACTION_BUTTON_CLASS = cn(NAV_BUTTON_CLASS, 'w-full justify-start gap-3 py-4');
 
 export default function Home() {
-  const verbs = getAllVerbs();
+  const verbs = getIrregularVerbs();
   const sample = verbs.slice(0, 8);
 
   return (
